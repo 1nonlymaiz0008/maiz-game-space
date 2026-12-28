@@ -107,33 +107,100 @@ class MainActivity : Activity() {
         card("IMPORTANT", "MAIZ can organize presets and show device information. It cannot secretly change another game's sensitivity, bypass anti-cheat, force unsupported FPS, or cool hardware.")
     }
     private fun games() {
-        section("MY GAME LIBRARY","Installed launchable apps on this device")
-        val query=EditText(this).apply { hint="Search installed games"; setHintTextColor(muted); setTextColor(white); setSingleLine(); setPadding(dp(12),dp(12),dp(12),dp(12)); background=cardBg() }
-        content.addView(query, LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(10) })
-        val list=LinearLayout(this).apply { orientation=1 }
+        section("MY GAME LIBRARY", "Add games, pin favorites and launch them from one place")
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val installed = packageManager.queryIntentActivities(intent, 0)
+            .distinctBy { it.activityInfo.packageName }
+            .sortedBy { it.loadLabel(packageManager).toString().lowercase() }
+        val pinned = prefs.getStringSet("pinned_games", emptySet())?.toMutableSet() ?: mutableSetOf()
+
+        val addButton = button("+  ADD GAME") {
+            val choices = installed.toTypedArray()
+            val names = choices.map { it.loadLabel(packageManager).toString() }.toTypedArray()
+            val selected = BooleanArray(choices.size) { pinned.contains(choices[it].activityInfo.packageName) }
+            AlertDialog.Builder(this)
+                .setTitle("Add games to MAIZ")
+                .setMultiChoiceItems(names, selected) { _, which, checked ->
+                    val pkg = choices[which].activityInfo.packageName
+                    if (checked) pinned.add(pkg) else pinned.remove(pkg)
+                }
+                .setPositiveButton("SAVE GAMES") { _, _ ->
+                    prefs.edit().putStringSet("pinned_games", pinned.toSet()).apply()
+                    showTab("GAMES")
+                }
+                .setNegativeButton("CANCEL", null)
+                .show()
+        }
+        content.addView(addButton, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+
+        val query = EditText(this).apply {
+            hint = "Search installed apps"
+            setHintTextColor(muted); setTextColor(white); setSingleLine()
+            setPadding(dp(12), dp(12), dp(12), dp(12)); background = cardBg()
+        }
+        content.addView(query, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(list)
-        fun load(filter:String) {
+
+        fun drawGames(filter: String) {
             list.removeAllViews()
-            val intent=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            val apps=packageManager.queryIntentActivities(intent,0).filter { it.loadLabel(packageManager).toString().contains(filter,true) }.sortedBy { it.loadLabel(packageManager).toString().lowercase() }
-            if(apps.isEmpty()) list.addView(text("No matching launchable apps found.",13f,muted))
-            apps.forEach { info ->
-                val name=info.loadLabel(packageManager).toString()
-                val row=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL; setPadding(dp(12),dp(9),dp(8),dp(9)); background=cardBg() }
-                row.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(packageManager)) }, LinearLayout.LayoutParams(dp(38),dp(38)))
-                row.addView(text(name,14f,white,true), LinearLayout.LayoutParams(0,-2,1f).apply { leftMargin=dp(10) })
-                row.addView(button("PLAY") { packageManager.getLaunchIntentForPackage(info.activityInfo.packageName)?.let { startActivity(it) } })
-                list.addView(row,LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(8) })
+            val filtered = installed.filter {
+                it.loadLabel(packageManager).toString().contains(filter, true)
+            }
+            val favorites = filtered.filter { pinned.contains(it.activityInfo.packageName) }
+            val others = filtered.filterNot { pinned.contains(it.activityInfo.packageName) }
+            if (filtered.isEmpty()) {
+                list.addView(text("No matching installed apps found.", 13f, muted))
+                return
+            }
+            if (favorites.isNotEmpty()) {
+                list.addView(text("MY GAMES  •  ${favorites.size}", 13f, cyan, true))
+                favorites.forEach { addGameRow(it, true, pinned) }
+            }
+            if (others.isNotEmpty()) {
+                list.addView(text("INSTALLED APPS  •  ${others.size}", 13f, muted, true).apply {
+                    setPadding(0, dp(12), 0, dp(7))
+                })
+                others.forEach { addGameRow(it, false, pinned) }
             }
         }
-        load("")
-        query.addTextChangedListener(object: android.text.TextWatcher {
-            override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
-            override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){load(s?.toString()?: "")}
-            override fun afterTextChanged(s:android.text.Editable?){}
+
+        query.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                drawGames(s?.toString() ?: "")
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
         })
-        card("TIP","Use PLAY to launch an installed app. Android may hide some apps from third-party launchers.")
+        drawGames("")
+        card("GAME LIBRARY", "Pinned games stay in MY GAMES. Use ADD GAME to choose apps from your phone. PLAY opens the selected app.")
+        card("ANDROID LIMITATION", "Some apps may not appear if Android or the app developer hides their launcher entry.")
     }
+
+    private fun addGameRow(info: android.content.pm.ResolveInfo, isPinned: Boolean, pinned: MutableSet<String>) {
+        val pkg = info.activityInfo.packageName
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(9), dp(8), dp(9))
+            background = cardBg()
+        }
+        row.addView(ImageView(this).apply { setImageDrawable(info.loadIcon(packageManager)) },
+            LinearLayout.LayoutParams(dp(38), dp(38)))
+        row.addView(text(info.loadLabel(packageManager).toString(), 13f, white, true),
+            LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(9) })
+        row.addView(button(if (isPinned) "★" else "＋") {
+            if (isPinned) pinned.remove(pkg) else pinned.add(pkg)
+            prefs.edit().putStringSet("pinned_games", pinned.toSet()).apply()
+            showTab("GAMES")
+        })
+        row.addView(button("PLAY") {
+            packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it) }
+                ?: Toast.makeText(this, "This app cannot be launched", Toast.LENGTH_SHORT).show()
+        })
+        content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+    }
+
     private fun sensitivity() {
         section("SENSITIVITY STUDIO","Save personal values as local presets")
         val axes=listOf("Left X","Left Y","Right X","Right Y","Full Screen X","Full Screen Y")
