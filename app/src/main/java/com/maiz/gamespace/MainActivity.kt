@@ -110,7 +110,7 @@ class MainActivity : Activity() {
   panel("⏱  SESSION TIMER","Start a 20-minute practice reminder.","START 20 MIN"){prefs.edit().putLong("session_end",System.currentTimeMillis()+1200000L).apply();toast("20 minute session started")}
   panel("📶  NETWORK SETTINGS","Open Android Wi-Fi settings to inspect your connection.","OPEN WIFI SETTINGS"){startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))}
   panel("🔋  BATTERY CARE","Open system battery saver settings.","BATTERY SETTINGS"){try{startActivity(Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS))}catch(e:Exception){toast("Unavailable")}}
-  panel("📊  DEVICE MONITOR","See RAM, battery and display refresh data on the Home screen.","VIEW SNAPSHOT"){show("HOME")}
+  panel("📊  DEVICE MONITOR","Inspect RAM, CPU cores, battery, display refresh and storage.","OPEN MONITOR",true){startActivity(Intent(this,DeviceMonitorActivity::class.java))}
   panel("FAIR PLAY TOOLS","No auto-aim, recoil scripts, game memory edits, macros or anti-cheat bypass.")
  }
  private fun settings(){
