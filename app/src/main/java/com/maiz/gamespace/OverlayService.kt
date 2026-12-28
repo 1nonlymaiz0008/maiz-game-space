@@ -21,7 +21,7 @@ class OverlayService:Service(){
  }
  private fun showPanel(){
   val box=LinearLayout(this).apply{orientation=1;setPadding(dp(12),dp(9),dp(12),dp(10));background=GradientDrawable().apply{setColor(0xF00B1224.toInt());cornerRadius=dp(18).toFloat();setStroke(dp(1),0xFF9B4DFF.toInt())}}
-  val head=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+  val body=LinearLayout(this).apply{orientation=1}\n  val head=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
   head.addView(label("♛  MAIZ GAME SPACE").apply{setTextColor(0xFF45E5FF.toInt());typeface=Typeface.DEFAULT_BOLD},LinearLayout.LayoutParams(0,-2,1f))
   val fold=label("−");head.addView(fold);fold.setOnClickListener{expanded=!expanded;body.visibility=if(expanded)View.VISIBLE else View.GONE}
   val close=label("×");head.addView(close);close.setPadding(dp(10),dp(4),0,dp(4));close.setOnClickListener{stopSelf()}
